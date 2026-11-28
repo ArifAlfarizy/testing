@@ -1,0 +1,916 @@
+openapi: 3.1.0
+info:
+  title: KAKILIMA API
+  version: 0.1.0
+  description: |
+    REST JSON API for the KAKILIMA prototype (STACK 2026, Team DADA).
+
+    * All times are RFC 3339 in UTC. Local times for display (`*_local`) are WIB (Asia/Jakarta).
+    * Every coordinate in a response is a grid cell center (about 250 m cells), never a raw position.
+    * Errors always use `{"error": {"code": "...", "message": "..."}}`. `code` is stable and meant
+      for programs; `message` is Indonesian text meant for people.
+    * Request bodies are JSON objects; unknown fields are rejected (`unknown_field`). Bodies larger
+      than `MAX_BODY_BYTES` (16 KiB by default) are rejected with 413.
+    * Authentication uses opaque bearer tokens (`Authorization: Bearer <token>`), issued by the
+      register and login endpoints. Vendor and resident tokens are not interchangeable.
+servers:
+  - url: http://localhost:8787
+    description: Local docker compose stack
+tags:
+  - name: system
+  - name: public
+  - name: vendor
+  - name: resident
+  - name: test-only
+    description: Exist only when `ENABLE_TEST_ENDPOINTS=true`. Used for the simulator and for measuring push delay on real phones.
+
+components:
+  securitySchemes:
+    vendorToken:
+      type: http
+      scheme: bearer
+      description: Token from /api/v1/vendor/register or /api/v1/vendor/login.
+    residentToken:
+      type: http
+      scheme: bearer
+      description: Token from /api/v1/resident/register or /api/v1/resident/login.
+    testToken:
+      type: apiKey
+      in: header
+      name: X-Test-Token
+      description: Value of TEST_ENDPOINTS_TOKEN.
+
+  parameters:
+    SessionId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    VendorCode:
+      name: code
+      in: path
+      required: true
+      description: Six-character share code (letters and digits without 0, 1, I, O). Case-insensitive.
+      schema: { type: string, pattern: '^[2-9A-HJ-NP-Za-hj-np-z]{6}$' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              examples: [validation_failed, login_locked, session_exists, visibility_locked]
+            message:
+              type: string
+              examples: ['Kata sandi minimal 6 karakter.']
+    Cell:
+      type: object
+      description: Center of a grid cell. Never more precise than the grid.
+      required: [lat, lng]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
+    PublicConfig:
+      type: object
+      properties:
+        grid_cell_m: { type: number, examples: [250] }
+        home_radius_options_m: { type: array, items: { type: integer }, examples: [[300, 500, 800]] }
+        home_radius_default_m: { type: integer, examples: [500] }
+        roaming_interval_min_sec: { type: integer, examples: [120] }
+        roaming_interval_max_sec: { type: integer, examples: [300] }
+        staying_options_min: { type: array, items: { type: integer }, examples: [[30, 60, 120, 180]] }
+        location_max_age_sec: { type: integer, examples: [900] }
+        notify_daily_limit: { type: integer, examples: [5] }
+        vapid_public_key: { type: string, description: base64url P-256 public key for PushManager.subscribe }
+        timezone: { type: string, const: Asia/Jakarta }
+    Vendor:
+      type: object
+      required: [code, shop_name, goods, status, visibility, synthetic, share_path, created_at]
+      properties:
+        code: { type: string }
+        shop_name: { type: string }
+        goods: { type: string }
+        status: { type: string, enum: [pending, approved, rejected] }
+        visibility: { type: string, enum: [followers, everyone] }
+        synthetic: { type: boolean, description: True for demo data created by the seed. }
+        share_path: { type: string, examples: [/p/DMBKS2], description: Path of the public profile on the resident PWA. }
+        created_at: { type: string, format: date-time }
+    VendorAuth:
+      type: object
+      required: [token, expires_at, vendor]
+      properties:
+        token: { type: string }
+        expires_at: { type: string, format: date-time }
+        vendor: { $ref: '#/components/schemas/Vendor' }
+    Session:
+      type: object
+      required: [id, mode, state, started_at, expires_at, on_map]
+      properties:
+        id: { type: string, format: uuid }
+        mode: { type: string, enum: [roaming, staying] }
+        state: { type: string, enum: [active, paused, finished, expired] }
+        started_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        last_update_at: { type: [string, 'null'], format: date-time }
+        ended_at: { type: [string, 'null'], format: date-time }
+        cell:
+          description: The vendor's own last cell. Null unless the session is active.
+          oneOf: [{ $ref: '#/components/schemas/Cell' }, { type: 'null' }]
+        on_map: { type: boolean, description: Whether followers can see the session right now. }
+        staying_until_local: { type: [string, 'null'], examples: ['14:30'], description: 'HH:MM in WIB for staying sessions.' }
+    SessionResponse:
+      type: object
+      required: [session]
+      properties:
+        session: { $ref: '#/components/schemas/Session' }
+    ModeRequest:
+      type: object
+      required: [mode]
+      additionalProperties: false
+      properties:
+        mode: { type: string, enum: [roaming, staying] }
+        stay_minutes:
+          type: integer
+          description: Required for staying, one of `staying_options_min`. Not allowed for roaming.
+    LocationRequest:
+      type: object
+      required: [lat, lng, seq, recorded_at]
+      additionalProperties: false
+      properties:
+        lat: { type: number, description: Should already be a cell center; the server rounds again. }
+        lng: { type: number }
+        seq: { type: integer, minimum: 1, description: Increases with every update of a session. Older or repeated values are ignored. }
+        recorded_at: { type: string, format: date-time, description: When the phone took the position. Older than LOCATION_MAX_AGE_SEC is rejected. }
+    MapVendor:
+      type: object
+      required: [code, shop_name, goods, synthetic, mode, cell, followed]
+      properties:
+        code: { type: string }
+        shop_name: { type: string }
+        goods: { type: string }
+        synthetic: { type: boolean }
+        mode: { type: string, enum: [roaming, staying] }
+        cell: { $ref: '#/components/schemas/Cell' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        staying_until: { type: [string, 'null'], format: date-time }
+        staying_until_local: { type: [string, 'null'], examples: ['14:30'] }
+        followed: { type: boolean }
+    PublicProfile:
+      type: object
+      description: Public vendor profile. Contains no location.
+      required: [code, shop_name, goods, synthetic]
+      properties:
+        code: { type: string }
+        shop_name: { type: string }
+        goods: { type: string }
+        synthetic: { type: boolean }
+    FollowedVendor:
+      allOf:
+        - $ref: '#/components/schemas/PublicProfile'
+        - type: object
+          required: [muted, live]
+          properties:
+            muted: { type: boolean }
+            live: { type: boolean, description: Selling and visible on the map right now. }
+    Resident:
+      type: object
+      properties:
+        nickname: { type: string }
+        created_at: { type: string, format: date-time }
+    ResidentAuth:
+      type: object
+      required: [token, expires_at, resident]
+      properties:
+        token: { type: string }
+        expires_at: { type: string, format: date-time }
+        resident: { $ref: '#/components/schemas/Resident' }
+    HomeArea:
+      type: object
+      properties:
+        cell: { $ref: '#/components/schemas/Cell' }
+        radius_m: { type: integer }
+        updated_at: { type: string, format: date-time }
+    QuietHours:
+      type: object
+      properties:
+        start: { type: string, pattern: '^\d\d:\d\d$', examples: ['21:00'] }
+        end: { type: string, pattern: '^\d\d:\d\d$', examples: ['06:00'] }
+        timezone: { type: string, const: Asia/Jakarta }
+    PushSubscription:
+      type: object
+      description: The browser's PushSubscription.toJSON(). In production only known push services (FCM, Mozilla, Apple, Windows) over HTTPS are accepted.
+      required: [endpoint, keys]
+      additionalProperties: false
+      properties:
+        endpoint: { type: string, format: uri }
+        expirationTime: { type: [number, 'null'] }
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh: { type: string }
+            auth: { type: string }
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NoContent:
+      description: Done, no body.
+
+paths:
+  /healthz:
+    get:
+      tags: [system]
+      summary: Lightweight health check. Call it to wake a sleeping free-tier server before a demo.
+      responses:
+        '200':
+          description: Server and database are up.
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { const: ok }, db: { const: ok } } }
+        '503':
+          description: The database is not reachable yet (it may be waking up). Retry.
+
+  /api/v1/config:
+    get:
+      tags: [public]
+      summary: Public settings the apps need (grid size, radius options, intervals, VAPID public key).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicConfig' }
+
+  /api/v1/map/vendors:
+    get:
+      tags: [public]
+      summary: Active vendors inside the visible map area.
+      description: |
+        Without a token: approved vendors with visibility `everyone` and an active session.
+        With a resident token: additionally the approved vendors the resident follows.
+        Pending and rejected vendors never appear. Paused sessions, sessions past `expires_at` and
+        roaming sessions without a recent update are hidden. The viewport is not stored.
+      security: [{}, { residentToken: [] }]
+      parameters:
+        - name: bbox
+          in: query
+          required: true
+          description: minLng,minLat,maxLng,maxLat (Leaflet's toBBoxString order). Each side at most 0.25 degrees.
+          schema: { type: string, examples: ['106.78,-6.32,106.81,-6.29'] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  vendors: { type: array, items: { $ref: '#/components/schemas/MapVendor' } }
+                  server_time: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/vendors/{code}:
+    get:
+      tags: [public]
+      summary: Public vendor profile for share links (/p/<code>). No location.
+      parameters: [{ $ref: '#/components/parameters/VendorCode' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicProfile' }
+        '404':
+          description: Unknown code, or a vendor that is not approved (indistinguishable on purpose).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/v1/vendor/register:
+    post:
+      tags: [vendor]
+      summary: Register a vendor. New accounts are pending with followers-only visibility.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop_name, goods, password]
+              additionalProperties: false
+              properties:
+                shop_name: { type: string, minLength: 3, maxLength: 60, description: Unique, case-insensitive. Used to log in. }
+                goods: { type: string, minLength: 3, maxLength: 120 }
+                password: { type: string, minLength: 6, description: At least 6 characters, not a common password, not the shop name. }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VendorAuth' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/vendor/login:
+    post:
+      tags: [vendor]
+      summary: Log in with shop name and password.
+      description: Failed attempts are limited per account and per IP; when exceeded the answer is 429 with Retry-After.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop_name, password]
+              additionalProperties: false
+              properties:
+                shop_name: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VendorAuth' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /api/v1/vendor/logout:
+    post:
+      tags: [vendor]
+      summary: Revoke the current token.
+      security: [{ vendorToken: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /api/v1/vendor/me:
+    get:
+      tags: [vendor]
+      summary: The vendor's own profile.
+      security: [{ vendorToken: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vendor' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /api/v1/vendor/me/visibility:
+    put:
+      tags: [vendor]
+      summary: Choose who sees the vendor. "everyone" is refused until the account is approved.
+      security: [{ vendorToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visibility]
+              additionalProperties: false
+              properties:
+                visibility: { type: string, enum: [followers, everyone] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vendor' }
+        '403':
+          description: '`visibility_locked`: the account is not approved yet.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/vendor/sessions:
+    post:
+      tags: [vendor]
+      summary: Start selling (roaming or staying put).
+      description: A vendor can have only one active or paused session. Starting another returns 409 `session_exists`.
+      security: [{ vendorToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModeRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/vendor/sessions/current:
+    get:
+      tags: [vendor]
+      summary: The open (active or paused) session.
+      security: [{ vendorToken: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionResponse' }
+        '404':
+          description: '`no_open_session`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/v1/vendor/sessions/{id}/location:
+    post:
+      tags: [vendor]
+      summary: Send the current grid cell.
+      description: |
+        Idempotent and race-safe: the update applies only if the session is active, not past
+        `expires_at`, and `seq` is newer than the last accepted one. A repeated or older `seq`
+        returns 200 with `accepted: false`. Updates after Finish or expiry return 409 and change
+        nothing. Accepted updates trigger follower notifications asynchronously.
+      security: [{ vendorToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/SessionId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LocationRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted: { type: boolean }
+                  session: { $ref: '#/components/schemas/Session' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: '`session_ended`, `session_expired` or `session_paused`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: '`validation_failed` or `location_stale`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/v1/vendor/sessions/{id}/pause:
+    post:
+      tags: [vendor]
+      summary: Pause sharing. Hides the vendor and clears the stored cell. Pausing twice is harmless.
+      security: [{ vendorToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/SessionId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /api/v1/vendor/sessions/{id}/resume:
+    post:
+      tags: [vendor]
+      summary: Resume sharing. The vendor reappears once a new location arrives.
+      security: [{ vendorToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/SessionId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /api/v1/vendor/sessions/{id}/mode:
+    put:
+      tags: [vendor]
+      summary: Switch between roaming and staying. Staying expiry counts from now, capped by the session maximum.
+      security: [{ vendorToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/SessionId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModeRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/vendor/sessions/{id}/finish:
+    post:
+      tags: [vendor]
+      summary: End the session. Deletes its detailed positions. Safe to retry.
+      security: [{ vendorToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/SessionId' }]
+      responses:
+        '200':
+          description: OK (also when the session had already ended).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /api/v1/vendor/sessions/{id}/followers-nearby:
+    get:
+      tags: [vendor]
+      summary: Number of followers whose home area is within their chosen radius. Only a number.
+      security: [{ vendorToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/SessionId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  nearby: { type: integer, minimum: 0 }
+                  has_location: { type: boolean }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /api/v1/resident/register:
+    post:
+      tags: [resident]
+      summary: Create a resident account (nickname and password, nothing else).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nickname, password]
+              additionalProperties: false
+              properties:
+                nickname: { type: string, minLength: 3, maxLength: 30 }
+                password: { type: string, minLength: 6 }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResidentAuth' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/resident/login:
+    post:
+      tags: [resident]
+      summary: Log in with nickname and password. Rate limited like vendor login.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nickname, password]
+              additionalProperties: false
+              properties:
+                nickname: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResidentAuth' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /api/v1/resident/logout:
+    post:
+      tags: [resident]
+      summary: Revoke the current token.
+      security: [{ residentToken: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+
+  /api/v1/me:
+    get:
+      tags: [resident]
+      summary: The resident's own account.
+      security: [{ residentToken: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Resident' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /api/v1/me/follows:
+    get:
+      tags: [resident]
+      summary: Vendors the resident follows (approved only).
+      security: [{ residentToken: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  follows: { type: array, items: { $ref: '#/components/schemas/FollowedVendor' } }
+
+  /api/v1/me/follows/{code}:
+    put:
+      tags: [resident]
+      summary: Follow an approved vendor. Idempotent.
+      security: [{ residentToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/VendorCode' }]
+      responses:
+        '200': { description: Already following. }
+        '201': { description: Now following. }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [resident]
+      summary: Stop following. Idempotent.
+      security: [{ residentToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/VendorCode' }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+
+  /api/v1/me/follows/{code}/mute:
+    put:
+      tags: [resident]
+      summary: Mute or unmute notifications from one followed vendor.
+      security: [{ residentToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/VendorCode' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [muted]
+              additionalProperties: false
+              properties:
+                muted: { type: boolean }
+      responses:
+        '200': { description: OK }
+        '404':
+          description: '`vendor_not_found` or `not_following`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/v1/me/home-area:
+    get:
+      tags: [resident]
+      summary: The saved home area, or null.
+      security: [{ residentToken: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  home_area: { oneOf: [{ $ref: '#/components/schemas/HomeArea' }, { type: 'null' }] }
+    put:
+      tags: [resident]
+      summary: Save a point picked on the map as the home area. Stored as a grid cell only.
+      security: [{ residentToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lng, radius_m]
+              additionalProperties: false
+              properties:
+                lat: { type: number }
+                lng: { type: number }
+                radius_m: { type: integer, description: One of home_radius_options_m. }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  home_area: { $ref: '#/components/schemas/HomeArea' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/me/quiet-hours:
+    get:
+      tags: [resident]
+      summary: Quiet hours, or null.
+      security: [{ residentToken: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quiet_hours: { oneOf: [{ $ref: '#/components/schemas/QuietHours' }, { type: 'null' }] }
+    put:
+      tags: [resident]
+      summary: Set a daily quiet window in WIB. May cross midnight.
+      security: [{ residentToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [start, end]
+              additionalProperties: false
+              properties:
+                start: { type: string, examples: ['21:00'] }
+                end: { type: string, examples: ['06:00'] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quiet_hours: { $ref: '#/components/schemas/QuietHours' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [resident]
+      summary: Turn quiet hours off.
+      security: [{ residentToken: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+
+  /api/v1/me/push-subscriptions:
+    post:
+      tags: [resident]
+      summary: Register this browser for Web Push. Upserts by endpoint.
+      security: [{ residentToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushSubscription' }
+      responses:
+        '201': { description: Saved. }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [resident]
+      summary: Remove this browser's subscription.
+      security: [{ residentToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint]
+              additionalProperties: false
+              properties:
+                endpoint: { type: string }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+
+  /api/v1/test/sim/vendors/{code}/position:
+    post:
+      tags: [test-only]
+      summary: Move a synthetic vendor (starts a roaming session if none is open). Real accounts are refused.
+      security: [{ testToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/VendorCode' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lng]
+              additionalProperties: false
+              properties:
+                lat: { type: number }
+                lng: { type: number }
+      responses:
+        '200': { description: Same body as the vendor location endpoint. }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /api/v1/test/sim/vendors/{code}/finish:
+    post:
+      tags: [test-only]
+      summary: Finish a synthetic vendor's open session.
+      security: [{ testToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/VendorCode' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /api/v1/test/push-probes:
+    post:
+      tags: [test-only]
+      summary: Send a timestamped test push to every subscription of a resident.
+      security: [{ testToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nickname, label]
+              additionalProperties: false
+              properties:
+                nickname: { type: string }
+                label: { type: string, description: 'Device and condition, e.g. "iphone-homescreen".' }
+      responses:
+        '201':
+          description: Sent to the push services.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  probe_id: { type: string, format: uuid }
+                  sent_at: { type: string, format: date-time }
+                  subscriptions: { type: integer }
+                  accepted: { type: integer }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    get:
+      tags: [test-only]
+      summary: Latest 100 probes with measured delay.
+      security: [{ testToken: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  probes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        label: { type: string }
+                        sent_at: { type: string, format: date-time }
+                        send_result: { type: string, enum: [pending, sent, failed] }
+                        received_at: { type: [string, 'null'], format: date-time }
+                        client_received_at: { type: [string, 'null'], format: date-time }
+                        delay_ms:
+                          type: [integer, 'null']
+                          description: received_at minus sent_at, both server clock. Includes the receipt upload time.
+
+  /api/v1/test/push-probes/{id}/receipt:
+    post:
+      tags: [test-only]
+      summary: Called by the service worker when a probe arrives. Accepted once per probe.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                client_received_at: { type: string, format: date-time }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '404': { $ref: '#/components/responses/Error' }

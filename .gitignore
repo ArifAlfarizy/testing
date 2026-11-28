@@ -1,0 +1,19 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+# Expo / React Native
+vendor/.expo/
+vendor/android/
+vendor/ios/
+vendor/*.apk
+vendor/.env*
+!vendor/.env.example
+pwa/.env*
+!pwa/.env.example
+*.keystore
+*.jks

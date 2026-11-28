@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "KAKILIMA Pedagang",
+    "slug": "kakilima-pedagang",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "platforms": ["android"],
+    "backgroundColor": "#F3F6F8",
+    "android": {
+      "package": "com.teamdada.kakilima.pedagang",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#17408B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION"
+      ],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.CAMERA"],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "locationAlwaysAndWhenInUsePermission": "KAKILIMA membagikan area perkiraan Anda kepada pengikut selama Anda berjualan."
+        }
+      ],
+      "expo-secure-store"
+    ]
+  }
+}

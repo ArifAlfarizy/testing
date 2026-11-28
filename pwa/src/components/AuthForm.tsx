@@ -1,0 +1,100 @@
+import { useId, useState, type FormEvent } from 'react'
+import { ApiError, type Api } from '../api/client'
+import type { ResidentAuth } from '../api/types'
+
+interface Props {
+  api: Api
+  /** Why we ask, e.g. "Buat akun untuk mengikuti Bakso Mang Ujang." */
+  reason?: string
+  onDone: (auth: ResidentAuth) => void
+  onCancel?: () => void
+}
+
+export function AuthForm({ api, reason, onDone, onCancel }: Props) {
+  const [mode, setMode] = useState<'register' | 'login'>('register')
+  const [nickname, setNickname] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const id = useId()
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      const auth = mode === 'register' ? await api.register(nickname, password) : await api.login(nickname, password)
+      onDone(auth)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Terjadi masalah. Coba lagi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel" aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`}>{mode === 'register' ? 'Buat akun' : 'Masuk'}</h2>
+      {reason && <p>{reason}</p>}
+      <p className="muted">
+        Cukup nama panggilan dan kata sandi. Tanpa email, tanpa nomor telepon.
+      </p>
+      <form onSubmit={submit} noValidate>
+        <label htmlFor={`${id}-nick`}>Nama panggilan</label>
+        <input
+          id={`${id}-nick`}
+          name="nickname"
+          autoComplete="username"
+          required
+          minLength={3}
+          maxLength={30}
+          value={nickname}
+          onChange={(e) => setNickname(e.target.value)}
+        />
+        <label htmlFor={`${id}-pw`}>Kata sandi</label>
+        <input
+          id={`${id}-pw`}
+          name="password"
+          type="password"
+          autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+          required
+          minLength={6}
+          aria-describedby={`${id}-pw-hint`}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <p id={`${id}-pw-hint`} className="hint">
+          Minimal 6 karakter. Hindari kata sandi umum seperti 123456.
+        </p>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="actions">
+          <button type="submit" className="button button--primary" disabled={busy}>
+            {mode === 'register' ? 'Buat akun' : 'Masuk'}
+          </button>
+          {onCancel && (
+            <button type="button" className="button button--quiet" onClick={onCancel}>
+              Batal
+            </button>
+          )}
+        </div>
+      </form>
+      <p>
+        {mode === 'register' ? 'Sudah punya akun? ' : 'Belum punya akun? '}
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setMode(mode === 'register' ? 'login' : 'register')
+            setError(null)
+          }}
+        >
+          {mode === 'register' ? 'Masuk' : 'Buat akun'}
+        </button>
+      </p>
+    </section>
+  )
+}
