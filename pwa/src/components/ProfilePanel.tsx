@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { ApiError, type Api } from '../api/client'
 import type { PublicProfile } from '../api/types'
+import { Icon } from './Icons'
 
 interface Props {
   api: Api
@@ -41,20 +42,30 @@ export function ProfilePanel({ api, code, following, busy, onFollow, onClose }: 
       ) : !profile ? (
         <h2 id={`${id}-title`}>Memuat profil pedagang</h2>
       ) : (
-        <>
-          <p className="eyebrow">Kode {profile.code}</p>
-          <h2 id={`${id}-title`}>{profile.shop_name}</h2>
+        <div className="detail">
+          <div className="detail__head">
+            <span className="avatar avatar--lg avatar--round" aria-hidden="true">
+              <Icon name="shop" size={30} />
+            </span>
+            <div>
+              <p className="eyebrow">Kode {profile.code}</p>
+              <h2 id={`${id}-title`}>{profile.shop_name}</h2>
+            </div>
+          </div>
           {profile.synthetic && <p className="demo-note">Data demo, bukan pedagang sungguhan.</p>}
           <p className="detail__goods">{profile.goods}</p>
           <p className="muted">Ikuti untuk melihatnya di peta dan mendapat notifikasi.</p>
           {following ? (
-            <p className="status-line">Anda sudah mengikuti pedagang ini.</p>
+            <p className="status-line">
+              <Icon name="check" size={16} /> Anda sudah mengikuti pedagang ini.
+            </p>
           ) : (
             <button type="button" className="button button--primary" disabled={busy} onClick={() => onFollow(profile)}>
+              <Icon name="heart" size={18} />
               Ikuti
             </button>
           )}
-        </>
+        </div>
       )}
       <button type="button" className="link-button" onClick={onClose}>
         Lihat peta

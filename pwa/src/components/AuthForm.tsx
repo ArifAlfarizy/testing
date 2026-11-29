@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { ApiError, type Api } from '../api/client'
 import type { ResidentAuth } from '../api/types'
+import { Icon, LogoMark } from './Icons'
 
 interface Props {
   api: Api
@@ -34,11 +35,21 @@ export function AuthForm({ api, reason, onDone, onCancel }: Props) {
 
   return (
     <section className="panel" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{mode === 'register' ? 'Buat akun' : 'Masuk'}</h2>
-      {reason && <p>{reason}</p>}
-      <p className="muted">
-        Tanpa email atau nomor telepon.
-      </p>
+      <div className="hero">
+        <LogoMark size={40} />
+        <h2 id={`${id}-title`}>{mode === 'register' ? 'Buat akun' : 'Masuk'}</h2>
+        {reason && <p>{reason}</p>}
+      </div>
+      <ul className="trust">
+        <li>
+          <Icon name="shield" size={14} />
+          Tanpa email atau nomor telepon.
+        </li>
+        <li>
+          <Icon name="check" size={14} />
+          Tanpa komisi
+        </li>
+      </ul>
       <form onSubmit={submit} noValidate>
         <label htmlFor={`${id}-nick`}>Nama panggilan</label>
         <input

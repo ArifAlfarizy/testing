@@ -3,6 +3,7 @@ import { ApiError, type Api } from '../api/client'
 import type { QuietHours } from '../api/types'
 import type { PushSupport } from '../lib/platform'
 import { disablePush, enablePush, pushIsOn } from '../lib/push'
+import { Icon } from './Icons'
 
 interface Props {
   api: Api
@@ -172,9 +173,30 @@ export function AlertsPanel(props: Props) {
 
   return (
     <section className="panel" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>Peringatan</h2>
-      <p>Diberi tahu saat pedagang langganan dekat rumah, paling banyak {dailyLimit} kali sehari.</p>
-      <p className="muted">Lokasi ponsel Anda tidak pernah dikirim.</p>
+      <div className="hero">
+        <Icon name="bell" size={30} />
+        <h2 id={`${id}-title`}>Peringatan</h2>
+        <p>Diberi tahu saat pedagang langganan dekat rumah, paling banyak {dailyLimit} kali sehari.</p>
+      </div>
+      <ul className="trust">
+        <li>
+          <Icon name="shield" size={14} />
+          Lokasi ponsel Anda tidak pernah dikirim.
+        </li>
+      </ul>
+      {loggedIn && support.kind === 'supported' && on !== null && (
+        <div className={`status-card${on ? ' status-card--on' : ''}`}>
+          <span className="status-card__icon">
+            <Icon name="bell" size={22} />
+          </span>
+          <span className="status-card__text">
+            <strong>{on ? 'Notifikasi aktif' : 'Notifikasi belum aktif'}</strong>
+            <span className="muted">
+              {on ? 'Di perangkat ini' : permission() === 'denied' ? 'Izin diblokir di pengaturan peramban' : 'Nyalakan agar tidak ketinggalan'}
+            </span>
+          </span>
+        </div>
+      )}
       {loggedIn && !hasHome && (
         <p className="note">
           Area rumah belum diatur.{' '}
@@ -191,7 +213,10 @@ export function AlertsPanel(props: Props) {
       )}
       {loggedIn && (
         <form className="quiet" onSubmit={saveQuiet}>
-          <h3>Jam tenang</h3>
+          <h3>
+            <Icon name="moon" size={18} style={{ verticalAlign: '-3px', marginRight: 8 }} />
+            Jam tenang
+          </h3>
           <div className="time-row">
             <label>
               Mulai
