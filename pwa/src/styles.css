@@ -22,7 +22,7 @@ html, body, #root { height: 100%; margin: 0; }
 body {
   font-family: var(--font);
   font-size: 1rem;
-  line-height: 1.45;
+  line-height: 1.5;
   letter-spacing: -0.006em;
   color: var(--ink);
   background: var(--bg);
@@ -85,7 +85,7 @@ button, a, input { touch-action: manipulation; }
   border: 0;
   background: none;
   font: inherit;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--muted);
   cursor: pointer;
@@ -152,7 +152,7 @@ button, a, input { touch-action: manipulation; }
 .panel + .panel, .detail + .panel, .note + .panel { margin-top: 1.25rem; }
 .detail { margin-bottom: 1.25rem; padding: 1.1rem; border-radius: 18px; background: var(--card); box-shadow: 0 2px 12px rgb(0 0 0 / 0.06); }
 .detail__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
-.detail__head .link-button { min-height: 32px; }
+.detail__head .link-button { min-width: 44px; }
 .detail__goods { font-size: 1.05rem; }
 .detail .button { width: 100%; }
 
@@ -176,7 +176,7 @@ button, a, input { touch-action: manipulation; }
 .mode-tag--roaming { background: var(--orange); border-radius: 50%; }
 .mode-tag--staying { background: var(--green); border-radius: 12px; }
 
-.demo-tag { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--fill); color: var(--muted); font-size: 0.68rem; font-weight: 600; vertical-align: 0.12em; }
+.demo-tag { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--fill); color: var(--muted); font-size: 0.75rem; font-weight: 600; white-space: nowrap; vertical-align: 0.12em; }
 .demo-note, .eyebrow { font-size: 0.85rem; color: var(--muted); }
 .eyebrow { margin: 0 0 0.25rem; }
 
@@ -234,7 +234,8 @@ input[type='radio'], input[type='checkbox'] { width: 1.15rem; height: 1.15rem; a
 .leaflet-container { font-family: var(--font); }
 .leaflet-bar { border: 0 !important; border-radius: 12px !important; overflow: hidden; box-shadow: var(--shadow) !important; }
 .leaflet-top.leaflet-left { left: auto; right: 2px; top: env(safe-area-inset-top); }
-.leaflet-control-attribution { margin-bottom: 20px !important; font-size: 0.65rem; background: var(--glass) !important; }
+.leaflet-control-attribution { margin-bottom: 20px !important; font-size: 0.75rem; background: var(--glass) !important; }
+.leaflet-bar a { width: 44px !important; height: 44px !important; line-height: 44px !important; }
 .leaflet-control-attribution a { color: var(--blue-dark); }
 
 /* Desktop: full map with a floating sidebar. */
