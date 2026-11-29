@@ -46,10 +46,7 @@ export function ProfilePanel({ api, code, following, busy, onFollow, onClose }: 
           <h2 id={`${id}-title`}>{profile.shop_name}</h2>
           {profile.synthetic && <p className="demo-note">Data demo, bukan pedagang sungguhan.</p>}
           <p className="detail__goods">{profile.goods}</p>
-          <p>
-            Ikuti untuk melihat {profile.shop_name} di peta saat sedang berjualan, dan dapatkan notifikasi saat lewat
-            dekat area rumah Anda.
-          </p>
+          <p className="muted">Ikuti untuk melihatnya di peta dan mendapat notifikasi.</p>
           {following ? (
             <p className="status-line">Anda sudah mengikuti pedagang ini.</p>
           ) : (

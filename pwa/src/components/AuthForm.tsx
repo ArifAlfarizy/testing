@@ -37,7 +37,7 @@ export function AuthForm({ api, reason, onDone, onCancel }: Props) {
       <h2 id={`${id}-title`}>{mode === 'register' ? 'Buat akun' : 'Masuk'}</h2>
       {reason && <p>{reason}</p>}
       <p className="muted">
-        Cukup nama panggilan dan kata sandi. Tanpa email, tanpa nomor telepon.
+        Tanpa email atau nomor telepon.
       </p>
       <form onSubmit={submit} noValidate>
         <label htmlFor={`${id}-nick`}>Nama panggilan</label>
@@ -64,7 +64,7 @@ export function AuthForm({ api, reason, onDone, onCancel }: Props) {
           onChange={(e) => setPassword(e.target.value)}
         />
         <p id={`${id}-pw-hint`} className="hint">
-          Minimal 6 karakter. Hindari kata sandi umum seperti 123456.
+          Minimal 6 karakter.
         </p>
         {error && (
           <p className="error" role="alert">

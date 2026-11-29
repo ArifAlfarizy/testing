@@ -40,18 +40,15 @@ export function HomeAreaPanel({ api, cellMeters, radiusOptions, radius, onRadius
   return (
     <section className="panel" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>Simpan area rumah</h2>
-      <p>
-        Ketuk peta di sekitar rumah Anda. Kami menyimpan kotak area sekitar {cellMeters} m, bukan titik persis, dan
-        membandingkannya dengan area pedagang yang Anda ikuti.
-      </p>
+      <p className="muted">Hanya area sekitar {cellMeters} m yang disimpan, bukan titik persis.</p>
       <button type="button" className="link-button" onClick={onUseCenter}>
         Pakai titik tengah peta
       </button>
       <p className="status-line" aria-live="polite">
-        {picked ? 'Area dipilih. Anda bisa mengetuk tempat lain untuk mengganti.' : 'Belum ada area yang dipilih.'}
+        {picked ? 'Area dipilih.' : 'Ketuk peta untuk memilih.'}
       </p>
       <fieldset>
-        <legend>Beri tahu saya bila pedagang berada dalam jarak</legend>
+        <legend>Radius notifikasi</legend>
         <div className="choices">
           {radiusOptions.map((r) => (
             <label key={r} className="choice">

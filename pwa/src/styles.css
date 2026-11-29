@@ -256,3 +256,7 @@ input[type='radio'], input[type='checkbox'] { width: 1.15rem; height: 1.15rem; a
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+.privacy summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; cursor: pointer; }
+.privacy summary::after { content: "›"; font-size: 1.4rem; color: var(--muted); }
+.privacy[open] summary::after { transform: rotate(90deg); }

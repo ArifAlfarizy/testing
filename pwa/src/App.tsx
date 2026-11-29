@@ -358,17 +358,16 @@ export default function App(props: AppProps) {
             Keluar
           </button>
         </div>
-        <h3>Yang kami simpan</h3>
+        <details className="privacy">
+        <summary>Privasi dan data</summary>
         <ul className="plain">
           <li>Nama panggilan dan kata sandi Anda (tersandi).</li>
           <li>Pedagang yang Anda ikuti dan pilihan bisukan.</li>
           <li>Area rumah sebagai kotak sekitar {config.grid_cell_m} m, bukan titik persis.</li>
           <li>Jam tenang dan alamat notifikasi peramban Anda.</li>
         </ul>
-        <p className="muted">
-          Lokasi ponsel Anda tidak pernah dikirim. Pedagang hanya melihat jumlah pengikut di sekitarnya, tanpa nama.
-          Untuk mengatur ulang kata sandi, hubungi tim KAKILIMA.
-        </p>
+        <p className="muted">Lokasi ponsel tidak pernah dikirim. Lupa kata sandi? Hubungi tim KAKILIMA.</p>
+        </details>
       </section>
     ) : (
       <AuthForm api={api} onDone={onAuthDone} />
@@ -400,10 +399,7 @@ export default function App(props: AppProps) {
           ) : feed.status.kind === 'ok' ? (
             <div className="empty">
               <p>Belum ada pedagang yang berjualan di area peta ini.</p>
-              <p className="muted">
-                Geser atau perkecil peta untuk melihat area lain. Pedagang yang hanya terlihat oleh pengikut muncul
-                setelah Anda mengikutinya lewat tautan atau kode dari mereka.
-              </p>
+              <p className="muted">Geser peta, atau masukkan kode pedagang.</p>
               <CodeEntry onOpen={openProfile} />
             </div>
           ) : (

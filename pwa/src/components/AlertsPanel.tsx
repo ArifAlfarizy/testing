@@ -23,7 +23,7 @@ export function IOSGuide({ tooOld }: { tooOld: boolean }) {
   return (
     <div className="guide" role="note" aria-label="Panduan iPhone">
       <h3>Di iPhone, tambahkan ke Layar Utama dulu</h3>
-      <p>Notifikasi di iPhone hanya bekerja bila KAKILIMA dibuka dari ikon di Layar Utama (iOS 16.4 atau lebih baru).</p>
+      <p>Perlu iOS 16.4 atau lebih baru.</p>
       {tooOld && <p className="error">iOS di ponsel ini lebih lama dari 16.4. Perbarui iOS untuk menerima notifikasi.</p>}
       <ol>
         <li>Buka halaman ini di Safari.</li>
@@ -31,7 +31,6 @@ export function IOSGuide({ tooOld }: { tooOld: boolean }) {
         <li>Pilih Tambah ke Layar Utama, lalu Tambah.</li>
         <li>Buka KAKILIMA dari ikon baru di Layar Utama, lalu kembali ke halaman Peringatan.</li>
       </ol>
-      <p className="muted">Peta dan daftar pedagang tetap bisa dipakai tanpa langkah ini.</p>
     </div>
   )
 }
@@ -174,18 +173,11 @@ export function AlertsPanel(props: Props) {
   return (
     <section className="panel" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>Peringatan</h2>
-      <p>
-        Kami mengirim notifikasi saat pedagang yang Anda ikuti masuk ke radius area rumah Anda: paling banyak satu kali
-        setiap pedagang mulai berjualan, dan paling banyak {dailyLimit} kali sehari. Isinya nama toko dan perkiraan
-        jarak.
-      </p>
-      <p className="muted">
-        Lokasi ponsel Anda tidak pernah dikirim. Server hanya membandingkan area pedagang dengan area rumah yang Anda
-        simpan.
-      </p>
+      <p>Diberi tahu saat pedagang langganan dekat rumah, paling banyak {dailyLimit} kali sehari.</p>
+      <p className="muted">Lokasi ponsel Anda tidak pernah dikirim.</p>
       {loggedIn && !hasHome && (
         <p className="note">
-          Simpan area rumah dulu agar kami tahu kapan pedagang dekat.{' '}
+          Area rumah belum diatur.{' '}
           <button type="button" className="link-button" onClick={props.onNeedHome}>
             Simpan area rumah
           </button>
@@ -200,7 +192,6 @@ export function AlertsPanel(props: Props) {
       {loggedIn && (
         <form className="quiet" onSubmit={saveQuiet}>
           <h3>Jam tenang</h3>
-          <p className="muted">Tidak ada notifikasi di antara jam ini (WIB), termasuk bila melewati tengah malam.</p>
           <div className="time-row">
             <label>
               Mulai

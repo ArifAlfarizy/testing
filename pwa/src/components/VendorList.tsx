@@ -53,12 +53,12 @@ export function VendorDetail({ vendor, busy, onFollow, onUnfollow, onClose }: De
           Tutup
         </button>
       </div>
-      {vendor.synthetic && <p className="demo-note">Data demo, bukan pedagang sungguhan.</p>}
+      {vendor.synthetic && <p className="demo-note">Data demo</p>}
       <p className="detail__goods">{vendor.goods}</p>
       <p className="detail__mode">
         <strong>{modeLabel(vendor)}</strong>
         <br />
-        <span className="muted">{updatedLabel(vendor.updated_at)}. Posisi di peta adalah area perkiraan, bukan titik persis.</span>
+        <span className="muted">{updatedLabel(vendor.updated_at)} · Posisi perkiraan</span>
       </p>
       {vendor.followed ? (
         <button type="button" className="button button--quiet" disabled={busy} onClick={onUnfollow}>

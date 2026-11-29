@@ -20,16 +20,13 @@ export function FollowingPanel(props: Props) {
       <h2 id={`${id}-title`}>Pedagang yang Anda ikuti</h2>
       {!props.loggedIn ? (
         <>
-          <p>Masuk untuk melihat pedagang yang Anda ikuti.</p>
+          <p className="muted">Masuk untuk melihat daftar Anda.</p>
           <button type="button" className="button button--primary" onClick={props.onNeedAccount}>
             Masuk
           </button>
         </>
       ) : props.follows.length === 0 ? (
-        <p>
-          Anda belum mengikuti pedagang. Ketuk pedagang di peta lalu pilih Ikuti, atau buka tautan yang dibagikan
-          pedagang langganan Anda.
-        </p>
+        <p className="muted">Belum ada. Ikuti pedagang dari peta.</p>
       ) : (
         <ul className="follow-list">
           {props.follows.map((f) => (
