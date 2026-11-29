@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { ApiError, type Api } from '../api/client'
 import type { HomeArea } from '../api/types'
 import { snapToCell } from '../lib/grid'
+import { Icon } from './Icons'
 
 interface Props {
   api: Api
@@ -40,18 +41,21 @@ export function HomeAreaPanel({ api, cellMeters, radiusOptions, radius, onRadius
   return (
     <section className="panel" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>Simpan area rumah</h2>
-      <p>
-        Ketuk peta di sekitar rumah Anda. Kami menyimpan kotak area sekitar {cellMeters} m, bukan titik persis, dan
-        membandingkannya dengan area pedagang yang Anda ikuti.
-      </p>
-      <button type="button" className="link-button" onClick={onUseCenter}>
+      <p className="muted">Hanya area sekitar {cellMeters} m yang disimpan, bukan titik persis.</p>
+      <div className={`status-card${picked ? ' status-card--on' : ''}`}>
+        <span className="status-card__icon">
+          <Icon name={picked ? 'check' : 'pin'} size={22} />
+        </span>
+        <p className="status-line" aria-live="polite" style={{ margin: 0 }}>
+          {picked ? 'Area dipilih.' : 'Ketuk peta untuk memilih.'}
+        </p>
+      </div>
+      <button type="button" className="button button--quiet" onClick={onUseCenter}>
+        <Icon name="locate" size={18} />
         Pakai titik tengah peta
       </button>
-      <p className="status-line" aria-live="polite">
-        {picked ? 'Area dipilih. Anda bisa mengetuk tempat lain untuk mengganti.' : 'Belum ada area yang dipilih.'}
-      </p>
       <fieldset>
-        <legend>Beri tahu saya bila pedagang berada dalam jarak</legend>
+        <legend>Radius notifikasi</legend>
         <div className="choices">
           {radiusOptions.map((r) => (
             <label key={r} className="choice">

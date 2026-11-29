@@ -1,6 +1,8 @@
 import { useId } from 'react'
 import type { FollowedVendor } from '../api/types'
+import type { CSSProperties } from 'react'
 import { CodeEntry } from './CodeEntry'
+import { CartIllustration, Icon } from './Icons'
 
 interface Props {
   loggedIn: boolean
@@ -17,31 +19,47 @@ export function FollowingPanel(props: Props) {
   const id = useId()
   return (
     <section className="panel" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>Pedagang yang Anda ikuti</h2>
+      <div className="section-head">
+        <h2 id={`${id}-title`}>Pedagang yang Anda ikuti</h2>
+        {props.loggedIn && props.follows.length > 0 && (
+          <span className="count" aria-label={`${props.follows.length} pedagang`}>
+            {props.follows.length}
+          </span>
+        )}
+      </div>
       {!props.loggedIn ? (
         <>
-          <p>Masuk untuk melihat pedagang yang Anda ikuti.</p>
+          <p className="muted">Masuk untuk melihat daftar Anda.</p>
           <button type="button" className="button button--primary" onClick={props.onNeedAccount}>
             Masuk
           </button>
         </>
       ) : props.follows.length === 0 ? (
-        <p>
-          Anda belum mengikuti pedagang. Ketuk pedagang di peta lalu pilih Ikuti, atau buka tautan yang dibagikan
-          pedagang langganan Anda.
-        </p>
+        <div className="empty">
+          <CartIllustration />
+          <p>
+            <strong>Belum ada</strong>
+          </p>
+          <p className="muted">Ikuti pedagang dari peta.</p>
+        </div>
       ) : (
         <ul className="follow-list">
-          {props.follows.map((f) => (
-            <li key={f.code} className="follow-row">
-              <div className="follow-row__text">
-                <span className="vendor-row__name">
-                  {f.shop_name}
-                  {f.synthetic && <span className="demo-tag">Data demo</span>}
+          {props.follows.map((f, i) => (
+            <li key={f.code} className="follow-row" style={{ '--i': i } as CSSProperties}>
+              <div className="follow-row__top">
+                <span className={`avatar ${f.live ? 'avatar--round' : 'avatar--idle'}`} aria-hidden="true">
+                  <Icon name="shop" size={24} />
                 </span>
-                <span className="vendor-row__meta">
-                  {f.goods} · {f.live ? 'Sedang berjualan' : 'Tidak sedang berjualan'}
-                </span>
+                <div className="follow-row__text">
+                  <span className="vendor-row__name">
+                    {f.shop_name}
+                    {f.synthetic && <span className="demo-tag">Data demo</span>}
+                  </span>
+                  <span className="vendor-row__meta">{f.goods}</span>
+                  <span className={`live-dot${f.live ? ' live-dot--on' : ''}`}>
+                    {f.live ? 'Sedang berjualan' : 'Tidak sedang berjualan'}
+                  </span>
+                </div>
               </div>
               <div className="follow-row__actions">
                 <label className="check">
@@ -53,19 +71,21 @@ export function FollowingPanel(props: Props) {
                   />
                   Bisukan notifikasi
                 </label>
-                {f.live && (
-                  <button type="button" className="link-button" onClick={() => props.onShow(f.code)}>
-                    Lihat di peta
+                <div className="follow-row__links">
+                  {f.live && (
+                    <button type="button" className="link-button" onClick={() => props.onShow(f.code)}>
+                      Lihat di peta
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="link-button link-button--danger"
+                    disabled={props.busy === f.code}
+                    onClick={() => props.onUnfollow(f.code)}
+                  >
+                    Berhenti ikuti
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="link-button link-button--danger"
-                  disabled={props.busy === f.code}
-                  onClick={() => props.onUnfollow(f.code)}
-                >
-                  Berhenti ikuti
-                </button>
+                </div>
               </div>
             </li>
           ))}

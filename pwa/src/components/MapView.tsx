@@ -30,15 +30,23 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 }
 
+// Same glyphs as the list avatars: an arrow for Keliling, a pin for Mangkal.
+const PIN_GLYPH = {
+  roaming:
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8-8-2z"/></svg>',
+  staying:
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.5" fill="currentColor"/></svg>',
+} as const
+
 function vendorIcon(v: MapVendor, selected: boolean): L.DivIcon {
-  // Shape and letter carry the mode, so it does not depend on colour alone.
+  // Shape (circle vs rounded square) and glyph carry the mode, so it does not depend on colour alone.
   const kind = v.mode === 'staying' ? 'staying' : 'roaming'
-  const letter = v.mode === 'staying' ? 'M' : 'K'
   return L.divIcon({
-    className: '',
-    html: `<span class="pin pin--${kind}${selected ? ' pin--selected' : ''}" aria-hidden="true">${letter}</span>`,
-    iconSize: selected ? [44, 44] : [36, 36],
-    iconAnchor: selected ? [22, 22] : [18, 18],
+    className: 'pin-root',
+    html: `<span class="pin pin--${kind}${selected ? ' pin--selected' : ''}" aria-hidden="true">${PIN_GLYPH[kind]}</span>`,
+    // Same box for both states so selecting a pin does not move its anchor.
+    iconSize: [44, 44],
+    iconAnchor: [22, 22],
   })
 }
 
@@ -97,7 +105,7 @@ export default function MapView(props: MapViewProps) {
     for (const v of props.vendors) {
       const isSel = v.code === props.selected
       L.rectangle(cellBounds(v.cell.lat, v.cell.lng, props.cellMeters), {
-        color: v.mode === 'staying' ? '#2F6B4F' : '#17408B',
+        color: v.mode === 'staying' ? '#15803D' : '#E8590C',
         weight: isSel ? 2 : 1,
         fillOpacity: isSel ? 0.18 : 0.08,
         interactive: false,
@@ -110,7 +118,7 @@ export default function MapView(props: MapViewProps) {
         zIndexOffset: isSel ? 1000 : 0,
       })
         .on('click', () => latest.current.onSelect(v.code))
-        .bindTooltip(escapeHtml(v.shop_name), { direction: 'top', offset: [0, -18] })
+        .bindTooltip(escapeHtml(v.shop_name), { direction: 'top', offset: [0, -20] })
         .addTo(layer)
     }
   }, [props.vendors, props.selected, props.cellMeters])
@@ -123,10 +131,11 @@ export default function MapView(props: MapViewProps) {
     if (props.home && !props.picking) {
       L.circle([props.home.lat, props.home.lng], {
         radius: props.home.radius,
-        color: '#14212B',
-        dashArray: '6 6',
-        weight: 2,
-        fill: false,
+        color: '#D97706',
+        dashArray: '8 8',
+        weight: 3,
+        fillColor: '#D97706',
+        fillOpacity: 0.07,
         interactive: false,
       }).addTo(layer)
     }
@@ -141,14 +150,14 @@ export default function MapView(props: MapViewProps) {
     m.getContainer().classList.toggle('map--picking', props.picking)
     if (props.picking && props.picked) {
       L.rectangle(cellBounds(props.picked.lat, props.picked.lng, props.cellMeters), {
-        color: '#14212B',
+        color: '#D97706',
         weight: 2,
-        fillOpacity: 0.15,
+        fillOpacity: 0.22,
         interactive: false,
       }).addTo(layer)
       L.circle([props.picked.lat, props.picked.lng], {
         radius: props.pickRadius,
-        color: '#C8321E',
+        color: '#3B6FE0',
         weight: 2,
         fillOpacity: 0.05,
         interactive: false,

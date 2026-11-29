@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { ApiError, type Api } from '../api/client'
 import type { ResidentAuth } from '../api/types'
+import { Icon, LogoMark } from './Icons'
 
 interface Props {
   api: Api
@@ -34,11 +35,21 @@ export function AuthForm({ api, reason, onDone, onCancel }: Props) {
 
   return (
     <section className="panel" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{mode === 'register' ? 'Buat akun' : 'Masuk'}</h2>
-      {reason && <p>{reason}</p>}
-      <p className="muted">
-        Cukup nama panggilan dan kata sandi. Tanpa email, tanpa nomor telepon.
-      </p>
+      <div className="hero">
+        <LogoMark size={40} />
+        <h2 id={`${id}-title`}>{mode === 'register' ? 'Buat akun' : 'Masuk'}</h2>
+        {reason && <p>{reason}</p>}
+      </div>
+      <ul className="trust">
+        <li>
+          <Icon name="shield" size={14} />
+          Tanpa email atau nomor telepon.
+        </li>
+        <li>
+          <Icon name="check" size={14} />
+          Tanpa komisi
+        </li>
+      </ul>
       <form onSubmit={submit} noValidate>
         <label htmlFor={`${id}-nick`}>Nama panggilan</label>
         <input
@@ -64,7 +75,7 @@ export function AuthForm({ api, reason, onDone, onCancel }: Props) {
           onChange={(e) => setPassword(e.target.value)}
         />
         <p id={`${id}-pw-hint`} className="hint">
-          Minimal 6 karakter. Hindari kata sandi umum seperti 123456.
+          Minimal 6 karakter.
         </p>
         {error && (
           <p className="error" role="alert">

@@ -5,11 +5,12 @@ import { AlertsPanel } from './components/AlertsPanel'
 import { AuthForm } from './components/AuthForm'
 import { ConnectionBanner, InAppBrowserBanner } from './components/Banners'
 import { CodeEntry } from './components/CodeEntry'
+import { CartIllustration, Icon, LogoMark, type IconName } from './components/Icons'
 import { FollowingPanel } from './components/FollowingPanel'
 import { HomeAreaPanel } from './components/HomeAreaPanel'
 import MapView from './components/MapView'
 import { ProfilePanel } from './components/ProfilePanel'
-import { VendorDetail, VendorList } from './components/VendorList'
+import { VendorDetail, VendorList, VendorSkeleton } from './components/VendorList'
 import { useMapVendors } from './hooks/useMapVendors'
 import { inAppBrowser, isAndroid, pushSupport, readEnv, type Env } from './lib/platform'
 import { parseRoute } from './lib/route'
@@ -37,6 +38,13 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'alerts', label: 'Peringatan' },
   { id: 'account', label: 'Akun' },
 ]
+
+const TAB_ICONS: Record<Tab, IconName> = {
+  map: 'map',
+  following: 'heart',
+  alerts: 'bell',
+  account: 'user',
+}
 
 function bboxCenter(bbox: string | null): { lat: number; lng: number } | null {
   if (!bbox) return null
@@ -71,6 +79,7 @@ export default function App(props: AppProps) {
   const [picked, setPicked] = useState<{ lat: number; lng: number } | null>(null)
   const [pickRadius, setPickRadius] = useState(FALLBACK_CONFIG.home_radius_default_m)
   const [busy, setBusy] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState(false)
   const [message, setMessage] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null)
   // Vendor to centre on once it appears on the map (from a link or notification).
   const [centerOn, setCenterOn] = useState<{ code: string; key: number } | null>(
@@ -338,30 +347,45 @@ export default function App(props: AppProps) {
   } else if (tab === 'account') {
     panel = resident ? (
       <section className="panel" aria-labelledby="account-title">
-        <h2 id="account-title">Akun</h2>
-        <p>
-          Anda masuk sebagai <strong>{resident.nickname}</strong>.
-        </p>
-        <p>{home ? `Area rumah tersimpan dengan radius ${home.radius_m} m.` : 'Area rumah belum disimpan.'}</p>
+        <h2 id="account-title" className="sr-only">
+          Akun
+        </h2>
+        <div className="card profile-card">
+          <span className="avatar avatar--lg avatar--round" aria-hidden="true">
+            {resident.nickname.slice(0, 1).toUpperCase()}
+          </span>
+          <p>
+            Anda masuk sebagai <strong>{resident.nickname}</strong>.
+          </p>
+        </div>
+        <div className="card setting-row">
+          <span className="status-card__icon">
+            <Icon name="home" size={22} />
+          </span>
+          <p>{home ? `Area rumah tersimpan dengan radius ${home.radius_m} m.` : 'Area rumah belum disimpan.'}</p>
+        </div>
         <div className="actions">
           <button type="button" className="button button--secondary" onClick={startHome}>
             {home ? 'Ubah area rumah' : 'Simpan area rumah'}
           </button>
           <button type="button" className="button button--quiet" onClick={() => void logout()}>
+            <Icon name="logout" size={18} />
             Keluar
           </button>
         </div>
-        <h3>Yang kami simpan</h3>
-        <ul className="plain">
-          <li>Nama panggilan dan kata sandi Anda (tersandi).</li>
-          <li>Pedagang yang Anda ikuti dan pilihan bisukan.</li>
-          <li>Area rumah sebagai kotak sekitar {config.grid_cell_m} m, bukan titik persis.</li>
-          <li>Jam tenang dan alamat notifikasi peramban Anda.</li>
-        </ul>
-        <p className="muted">
-          Lokasi ponsel Anda tidak pernah dikirim. Pedagang hanya melihat jumlah pengikut di sekitarnya, tanpa nama.
-          Untuk mengatur ulang kata sandi, hubungi tim KAKILIMA.
-        </p>
+        <details className="privacy">
+          <summary>
+            <Icon name="shield" size={20} />
+            Privasi dan data
+          </summary>
+          <ul className="plain">
+            <li>Nama panggilan dan kata sandi Anda (tersandi).</li>
+            <li>Pedagang yang Anda ikuti dan pilihan bisukan.</li>
+            <li>Area rumah sebagai kotak sekitar {config.grid_cell_m} m, bukan titik persis.</li>
+            <li>Jam tenang dan alamat notifikasi peramban Anda.</li>
+          </ul>
+          <p className="muted">Lokasi ponsel tidak pernah dikirim. Lupa kata sandi? Hubungi tim KAKILIMA.</p>
+        </details>
       </section>
     ) : (
       <AuthForm api={api} onDone={onAuthDone} />
@@ -382,7 +406,14 @@ export default function App(props: AppProps) {
           <p className="note">Pedagang yang Anda pilih sedang tidak terlihat di area peta ini.</p>
         )}
         <section className="panel" aria-labelledby="list-title">
-          <h2 id="list-title">Sedang berjualan di sekitar</h2>
+          <div className="section-head">
+            <h2 id="list-title">Sedang berjualan di sekitar</h2>
+            {feed.vendors.length > 0 && (
+              <span className="count" aria-label={`${feed.vendors.length} pedagang`}>
+                {feed.vendors.length}
+              </span>
+            )}
+          </div>
           {feed.status.kind === 'error' && (
             <p className="note" role="status">
               {feed.status.message}
@@ -392,15 +423,13 @@ export default function App(props: AppProps) {
             <VendorList vendors={feed.vendors} selected={selected} onSelect={selectVendor} />
           ) : feed.status.kind === 'ok' ? (
             <div className="empty">
+              <CartIllustration />
               <p>Belum ada pedagang yang berjualan di area peta ini.</p>
-              <p className="muted">
-                Geser atau perkecil peta untuk melihat area lain. Pedagang yang hanya terlihat oleh pengikut muncul
-                setelah Anda mengikutinya lewat tautan atau kode dari mereka.
-              </p>
+              <p className="muted">Geser peta, atau masukkan kode pedagang.</p>
               <CodeEntry onOpen={openProfile} />
             </div>
           ) : (
-            feed.status.kind !== 'error' && <p className="muted">Memuat pedagang di sekitar.</p>
+            feed.status.kind !== 'error' && <VendorSkeleton />
           )}
         </section>
       </>
@@ -414,9 +443,13 @@ export default function App(props: AppProps) {
       </a>
       <header className="top">
         <a className="brand" href="/" aria-label="KAKILIMA, ke peta">
+          <LogoMark size={30} />
           KAKILIMA
         </a>
-        <span className="top__area">Pondok Labu</span>
+        <span className="top__area">
+          <span className="dot" aria-hidden="true" />
+          Pondok Labu
+        </span>
       </header>
       {inApp && <InAppBrowserBanner app={inApp} url={window.location.href} android={isAndroid(env)} />}
       <nav className="tabs" aria-label="Menu utama">
@@ -432,12 +465,13 @@ export default function App(props: AppProps) {
               setFlow(null)
             }}
           >
+            <Icon name={TAB_ICONS[t.id]} size={24} />
             {t.label}
           </button>
         ))}
       </nav>
       <ConnectionBanner status={feed.status} onRetry={feed.refresh} />
-      <main className="layout">
+      <main className={`layout${expanded ? ' layout--expanded' : ''}`}>
         <div className={`map-wrap${picking ? ' map-wrap--picking' : ''}`}>
           <MapView
             vendors={feed.vendors}
@@ -454,14 +488,25 @@ export default function App(props: AppProps) {
             centerOn={centerOn}
           />
           {picking ? (
-            <p className="map-hint">Ketuk peta di sekitar rumah Anda.</p>
+            <p className="map-hint">
+              <Icon name="pin" size={18} />
+              Ketuk peta di sekitar rumah Anda.
+            </p>
           ) : (
             <button type="button" className="map-button" onClick={locateMe}>
+              <Icon name="locate" size={18} />
               Lokasi saya
             </button>
           )}
         </div>
         <div className="side" id="panel" tabIndex={-1}>
+          <button
+            type="button"
+            className="grabber"
+            aria-label={expanded ? 'Perkecil daftar' : 'Perluas daftar'}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+          />
           {message && (
             <div className="message" role="status">
               <span>{message.text}</span>
