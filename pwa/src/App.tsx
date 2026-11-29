@@ -38,6 +38,13 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'account', label: 'Akun' },
 ]
 
+const ICONS: Record<Tab, string> = {
+  map: 'M9 4 3 6.5v13.5l6-2.500 6 2.5 6-2.5V4l-6 2.500L9 4zm0 0v13.500m6-11V20',
+  following: 'M12 20s-8-4.700-8-10.500A4.500 4.500 0 0 1 12 6.700a4.500 4.500 0 0 1 8 2.800C20 15.300 12 20 12 20z',
+  alerts: 'M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15L6 16zm4 5h4',
+  account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 8c1-4 4.500-5.500 8-5.500s7 1.500 8 5.500',
+}
+
 function bboxCenter(bbox: string | null): { lat: number; lng: number } | null {
   if (!bbox) return null
   const [w, s, e, n] = bbox.split(',').map(Number)
@@ -432,6 +439,9 @@ export default function App(props: AppProps) {
               setFlow(null)
             }}
           >
+            <svg className="tab__icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d={ICONS[t.id]} />
+            </svg>
             {t.label}
           </button>
         ))}

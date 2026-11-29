@@ -97,7 +97,7 @@ export default function MapView(props: MapViewProps) {
     for (const v of props.vendors) {
       const isSel = v.code === props.selected
       L.rectangle(cellBounds(v.cell.lat, v.cell.lng, props.cellMeters), {
-        color: v.mode === 'staying' ? '#2F6B4F' : '#17408B',
+        color: v.mode === 'staying' ? '#1F7A3D' : '#C2410C',
         weight: isSel ? 2 : 1,
         fillOpacity: isSel ? 0.18 : 0.08,
         interactive: false,
@@ -123,7 +123,7 @@ export default function MapView(props: MapViewProps) {
     if (props.home && !props.picking) {
       L.circle([props.home.lat, props.home.lng], {
         radius: props.home.radius,
-        color: '#14212B',
+        color: '#1D1D1F',
         dashArray: '6 6',
         weight: 2,
         fill: false,
@@ -141,14 +141,14 @@ export default function MapView(props: MapViewProps) {
     m.getContainer().classList.toggle('map--picking', props.picking)
     if (props.picking && props.picked) {
       L.rectangle(cellBounds(props.picked.lat, props.picked.lng, props.cellMeters), {
-        color: '#14212B',
+        color: '#1D1D1F',
         weight: 2,
         fillOpacity: 0.15,
         interactive: false,
       }).addTo(layer)
       L.circle([props.picked.lat, props.picked.lng], {
         radius: props.pickRadius,
-        color: '#C8321E',
+        color: '#0066D6',
         weight: 2,
         fillOpacity: 0.05,
         interactive: false,
